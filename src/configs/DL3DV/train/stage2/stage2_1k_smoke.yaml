@@ -1,0 +1,83 @@
+model:
+  class_name: src.model.stage1.Stage1Model
+  dim1: 256
+  dim2: 512
+  dim3: 1024
+  num_register_tokens: 4
+  head_dim: 64
+  inter_multi: 4
+  qk_norm: true
+  stage1_nlayer: 2
+  stage2_nlayer: 4
+  stage3_nlayer: 8
+  group_size: 2
+  patch_size: 4
+  gaussians_per_patch: 4
+  in_channels: 12
+  gaussians:
+    sh_degree: 1
+    opacity_degree: 0
+    near_plane: 0.01
+    far_plane: 1000000.0
+    scale_bias: -5.5137
+    scale_max: -1.2
+    opacity_bias: 4.0
+    align_to_pixel: true
+    max_dist: 500.0
+  da_model_name: da3-giant
+  da_model_weights_path: ''
+  mvp_weights_path: ''
+data:
+  root: /data/Dataset/DL3DV/480P
+  split: 1K
+  scene_list: src/data/DL3DV/train_scenes_1k.txt
+  input_frame_select_type: uniform
+  target_frame_select_type: random
+  target_has_input: false
+  shuffle_input_prob: 0.0
+  reverse_input_prob: 0.5
+  square_crop: true
+  scene_scale: 1.0
+  seed: 777
+  resize_h: 224
+  resize_w: 224
+training:
+  num_views: [6]
+  target_views: [6]
+  batch_size_per_gpu: [1]
+  res_dict:
+  - [224, 224]
+inference:
+  if_inference: true
+  ckpt_path: pretrained_weights/train/stage1_224res.pt
+  camera_mode: gt_pose_gt_intr
+  pose_optimization: false
+train:
+  seed: 1
+  num_steps: 50
+  lr: 0.0001
+  warmup_steps: 5
+  lr_schedule: wsd
+  lr_decay_ratio: 0.2
+  resume: false
+  beta1: 0.9
+  beta2: 0.95
+  weight_decay: 0.05
+  grad_clip: 1.0
+  photometric: mse
+  perceptual_weight: 0.2
+  lpips_weight: 0.0
+  amp_dtype: bf16
+  num_workers: 4
+  log_every: 5
+  image_every: 250
+  ckpt_every: 1000
+  run: finesplat_224_stage2_1k_smoke
+  wandb: null
+stage2:
+  num_steps: 4
+  network:
+    patch_size: 8
+  error:
+    image_embed: mvp_s1
+    stride: 4

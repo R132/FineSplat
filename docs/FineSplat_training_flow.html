@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FineSplat 训练流程图</title>
+<style>
+  :root{
+    --bg:#f8fafc; --card:#ffffff; --line:#e2e8f0; --ink:#0f172a; --muted:#64748b;
+    --blue-bg:#e0f2fe; --blue-fg:#075985; --blue-bd:#38bdf8;
+    --green-bg:#dcfce7; --green-fg:#166534; --green-bd:#4ade80;
+    --orange-bg:#fff7ed; --orange-fg:#9a3412; --orange-bd:#fb923c;
+    --purple-bg:#f5f3ff; --purple-fg:#5b21b6; --purple-bd:#a78bfa;
+    --red-bg:#fef2f2; --red-fg:#991b1b; --red-bd:#f87171;
+    --gray-bg:#f1f5f9; --gray-fg:#334155; --gray-bd:#94a3b8;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Noto Sans CJK SC","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+       background:var(--bg);color:var(--ink);line-height:1.55;}
+  .wrap{max-width:1120px;margin:0 auto;padding:28px 20px 60px;}
+  h1{font-size:22px;margin:0 0 4px;}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 18px;}
+  .legend{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px;}
+  .legend span{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid;}
+  .flow{display:grid;grid-template-columns:minmax(340px,5fr) 6fr;gap:8px 26px;align-items:start;}
+  .node{border:1px solid;border-radius:12px;padding:10px 14px;background:var(--card);
+        font-size:14px;box-shadow:0 1px 2px rgba(15,23,42,.05);}
+  .node .t{font-weight:700;font-size:13.5px;margin-bottom:2px;}
+  .node .s{font-size:12px;color:#475569;}
+  .node .s code{background:#0f172a0a;padding:0 4px;border-radius:4px;font-size:11px;}
+  .geo{border-color:var(--blue-bd)} .geo .t{color:var(--blue-fg)}
+  .app{border-color:var(--green-bd)} .app .t{color:var(--green-fg)}
+  .stg{border-color:var(--orange-bd)} .stg .t{color:var(--orange-fg)}
+  .ren{border-color:var(--purple-bd)} .ren .t{color:var(--purple-fg)}
+  .los{border-color:var(--red-bd)} .los .t{color:var(--red-fg)}
+  .dat{border-color:var(--gray-bd)} .dat .t{color:var(--gray-fg)}
+  .tag{font-size:10.5px;font-weight:700;color:#fff;border-radius:5px;padding:1px 6px;margin-left:6px;vertical-align:1px;}
+  .geo .tag{background:var(--blue-fg)} .app .tag{background:var(--green-fg)}
+  .stg .tag{background:var(--orange-fg)} .ren .tag{background:var(--purple-fg)}
+  .los .tag{background:var(--red-fg)} .dat .tag{background:var(--gray-fg)}
+  .desc{align-self:center;font-size:12.5px;color:#334155;background:#eef2f7;border-radius:10px;
+         padding:9px 13px;border-left:3px solid #cbd5e1;}
+  .desc b{color:var(--ink)}
+  .arrow{grid-column:1;text-align:center;color:#94a3b8;font-size:15px;line-height:1;margin:2px 0;}
+  .arrow .lab{display:block;font-size:11px;color:#94a3b8;margin-top:1px;}
+  .pair{grid-column:1;display:grid;grid-template-columns:1fr 1fr;gap:10px;position:relative;}
+  .pair.desc{grid-column:2;display:block;}
+  .loop{grid-column:1 / -1;border:1.5px dashed var(--orange-bd);border-radius:14px;
+        background:#fffbf5;padding:14px 14px 14px;margin:4px 0;}
+  .loop>.cap{font-weight:700;color:var(--orange-fg);font-size:13px;margin-bottom:2px;}
+  .loop>.cap2{font-size:11.5px;color:#b45309;margin-bottom:12px;}
+  .loop .flow{grid-template-columns:minmax(330px,5fr) 6fr;gap:8px 22px;}
+  .recipe{margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:12px;
+          padding:14px 18px;font-size:13px;}
+  .recipe h2{font-size:14px;margin:0 0 8px;}
+  .recipe table{border-collapse:collapse;width:100%;font-size:12.5px;}
+  .recipe th,.recipe td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;}
+  .recipe th{background:#f8fafc;color:#475569;font-weight:600;white-space:nowrap;}
+  .recipe code{background:#0f172a0a;padding:0 4px;border-radius:4px;font-size:11px;}
+  .loop-inner-note{grid-column:1/-1;font-size:11.5px;color:#92400e;text-align:center;margin-top:2px;}
+  @media(max-width:820px){.flow{grid-template-columns:1fr}.pair{grid-column:1}.arrow{grid-column:1}.loop .flow{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>FineSplat 训练流程图</h1>
+  <p class="sub">Stage 1（DA3 几何骨干 + MVP 外观骨干）前馈出高斯 → Stage 2（PTv3 误差条件修正）迭代细化，逐步回传误差。代码依据：<code>src/model/stage1.py</code>、<code>src/model/stage2.py</code>、<code>src/commands/train_finesplat.py</code>。</p>
+
+  <div class="legend">
+    <span style="background:var(--blue-bg);border-color:var(--blue-bd);color:var(--blue-fg)">几何骨干 · DA3</span>
+    <span style="background:var(--green-bg);border-color:var(--green-bd);color:var(--green-fg)">外观骨干 · MVP</span>
+    <span style="background:var(--orange-bg);border-color:var(--orange-bd);color:var(--orange-fg)">Stage 2 · PTv3</span>
+    <span style="background:var(--purple-bg);border-color:var(--purple-bd);color:var(--purple-fg)">渲染 / 高斯解码</span>
+    <span style="background:var(--red-bg);border-color:var(--red-bd);color:var(--red-fg)">损失</span>
+    <span style="background:var(--gray-bg);border-color:var(--gray-bd);color:var(--gray-fg)">数据</span>
+  </div>
+
+  <div class="flow">
+
+    <div class="node dat"><div class="t">多视图图像 batch<span class="tag">输入</span></div>
+      <div class="s">context 视图 <code>input_image</code>（N 帧）+ target 视图 <code>target_image</code>（T 帧）；训练配 GT 相机用于位姿监督（<code>c2w / fxfycxcy</code>）。</div></div>
+    <div class="desc"><b>入口：</b>pose-free 设定下不需要输入位姿；数据处理见 <code>src/datasets/</code>，<code>unposed_ratio</code> 控制每步以概率改用 DA3 预测相机（增强无位姿泛化）。</div>
+
+    <div class="arrow">▼<span class="lab">预测相机（几何骨干）</span></div>
+
+    <div class="node geo"><div class="t">几何骨干 · DA3-Giant<span class="tag">预测位姿+内参</span></div>
+      <div class="s"><code>GeometryBackbone.predict_cameras</code>：DA3 输入 <code>(B, N, 3, H, W)</code>，输出 extrinsics <code>c2w</code> 与 intrinsics <code>fxfycxcy</code> → <code>_shared_scene_normalization</code> 用 Gram-Schmidt 建规范系并对平移做 <code>1/max|t|</code> 尺度归一（<code>scene_scale: 1.0</code>）。</div></div>
+    <div class="desc"><b>几何来自 DA3：</b>不做 cost-volume / 深度监督，直接由单目模型 DA3 回归相机。<code>da_model_name: da3-giant</code>，内部 DINOv2 特征被复用（同源的 <code>geometry_features</code>）。</div>
+
+    <div class="arrow">▼<span class="lab">由预测相机构造射线图</span></div>
+
+    <div class="node app"><div class="t">Plücker 射线图构建<span class="tag">外观骨干输入</span></div>
+      <div class="s"><code>_build_raymap_input</code>：由预测相机算出 <code>[ray_origin, ray_dir, origin×dir, image*2-1]</code> 拼成 12 通道图（<code>in_channels: 12</code>），并预计算 <code>Ks、i_w2c</code>。</div></div>
+    <div class="desc"><b>射线编码：</b>把相机几何注入外观网络，作为跨视图注意力的空间线索（Plücker 坐标 + 内参 + w2c）。</div>
+
+    <div class="arrow">▼<span class="lab">三阶段 Transformer（MVP 外观骨干）</span></div>
+
+    <div class="node app"><div class="t">Stage 1 —— 逐视图 patch 编码<span class="tag">self-attn</span></div>
+      <div class="s"><code>patch_size: 4</code> 的 patch embedding（<code>→ dim1=256</code>）+ 4 个 register tokens；<code>stage1_nlayer: 2</code> 层 <code>TransformerBlock</code>（每视图独立）。</div></div>
+    <div class="desc"><b>细 patch：</b>4×4 像素一个 token（比像素对齐少 4× 高斯），保留细节同时降算力。</div>
+
+    <div class="arrow">▼<span class="lab">局部跨视图 + 下采样</span></div>
+
+    <div class="node app"><div class="t">Stage 2 —— 分组跨视图注意力<span class="tag">local cross-view</span></div>
+      <div class="s"><code>group_size: 2</code> 组内做跨视图注意力（<code>PropeDotProductAttention</code>，共 <code>stage2_nlayer: 4</code> 层），用 <code>merge_block1</code>（2×2 stride-2 分组卷积）下采样到 <code>dim2=512</code>。</div></div>
+    <div class="desc"><b>局部 group：</b>把视图拆小组成对/组内做跨视图注意力，再全局，兼顾几何一致性与效率。</div>
+
+    <div class="arrow">▼<span class="lab">全局跨视图 + 下采样</span></div>
+
+    <div class="node app"><div class="t">Stage 3 —— 全局跨视图注意力<span class="tag">global cross-view</span></div>
+      <div class="s">所有输入视图间做全局跨视图注意力（<code>stage3_nlayer: 8</code>，<code>dim3=1024</code>），<code>merge_block2</code> 再下采样。</div></div>
+    <div class="desc"><b>三尺度：</b>Stage1 在 H/4、Stage2 在 H/8、Stage3 在 H/16，随后送入 DPT 头融合。</div>
+
+    <div class="arrow">▼<span class="lab">多尺度融合 + 解码</span></div>
+
+    <div class="node ren"><div class="t">DPT 头融合 + 高斯解码<span class="tag">splat 参数</span></div>
+      <div class="s"><code>DPTHead</code> 粗到细融合三级 token → 每 patch 一个 token；<code>gaussian_decoder</code>（LN + Linear）输出每 patch <code>4</code> 个高斯的原始参数：<code>[depth1 | offset_xy2 | SH颜色12 | scale3 | rotation4 | opacity1]</code>。</div></div>
+    <div class="desc"><b>detailed splats：</b>每 4×4 patch 解码 2×2=4 个高斯（<code>gaussians_per_patch: 4</code>）；<code>sh_degree: 1</code>（12 通道颜色）+ <code>opacity_degree: 0</code>（视无关不透明度）。</div>
+
+    <div class="arrow">▼<span class="lab">参数激活为 3D 高斯场</span></div>
+
+    <div class="node ren"><div class="t">GaussianField 参数激活<span class="tag">xyz / scale / opacity</span></div>
+      <div class="s"><code>gaussians_from_raw</code>：<code>depth=sigmoid·max_dist(500)</code> 沿射线定位；<code>image_offset.tanh()·0.5·stride</code> 做亚像素偏移；<code>scale=clamp(scale+scale_bias, max)</code> 后指数化；不透明度加 <code>opacity_bias=4.0</code>。</div></div>
+    <div class="desc"><b>有界偏移：</b>每个高斯只在其 <code>stride×stride</code> 像元内位移（tanh 压到 ±0.5 像元），避免跨格漂移。</div>
+
+    <div class="arrow">▼<span class="lab">可微光栅化（gsplat）</span></div>
+
+    <div class="node ren"><div class="t">GaussianRenderer 渲染到 target 视图<span class="tag">RGB</span></div>
+      <div class="s"><code>GaussianRenderer.apply(…, pred_t_c2w, pred_t_fxfycxcy, sh_degree, near, far)</code> → 目标视图渲染图 <code>(B, T, 3, H, W)</code>。</div></div>
+    <div class="desc"><b>这既是 Stage 1 的输出、也是 Stage 2 每次迭代后的重渲染对象。</b>Stage 1（2Xplat 联合训练）在该分支上算位姿+光度损失（见“训练配方”）。</div>
+
+    <div class="arrow">▼<span class="lab">进入 Stage 2 误差修正（冻结 Stage 1）</span></div>
+
+    <div class="loop">
+      <div class="cap">Stage 2 —— 误差条件修正（PTv3，循环 <code>num_steps: 4</code> 步）</div>
+      <div class="cap2">每步：渲染 context 视图 → 误差图 → 抬升到 token → PTv3 残差 → 重解码 → 重渲染；每步独立监督。</div>
+      <div class="flow">
+
+        <div class="node stg"><div class="t">① 渲染 context 视图（无梯度）<span class="tag">RGB+深度</span></div>
+          <div class="s"><code>_render_views(g, pred_i_c2w, pred_i_fxfycxcy, with_grad=False, "RGB+ED")</code> 得到 <code>ctx_rgb, ctx_depth</code>。</div></div>
+        <div class="desc"><b>误差图需要知道“当前高斯在 context 视图里的样子”</b>与真实输入的差距，因此保留上下文视图渲染。</div>
+
+        <div class="arrow">▼</div>
+
+        <div class="node stg"><div class="t">② ErrorMapEncoder 逐视图误差图<span class="tag">特征差+RGB差</span></div>
+          <div class="s">冻结 ResNet18（stem+rest+layer2）算 <code>feat(render) − feat(gt)</code>，拼上 <code>render−gt</code> 的 RGB 差与图像嵌入（<code>image_embed: mvp_s1</code>），在 stride 4 分辨率输出 <code>[error 128 | image 128]</code>。</div></div>
+        <div class="desc"><b>可微：</b>误差图对当前高斯（经渲染）可微，才能反向传播出残差修正。</div>
+
+        <div class="arrow">▼</div>
+
+        <div class="node stg"><div class="t">③ ErrorLifter 抬升到 token<span class="tag">投影+可见性池化</span></div>
+          <div class="s">把每个 token 的世界坐标投影到各 context 视图，做可见性测试（须在视锥内且 <code>z ≤ depth·(1+occlusion_tol)</code>），对可见视图误差 <code>mean</code> 池化 + 本视图 patch 特征，融合成每个 token 的误差嵌入。</div></div>
+        <div class="desc"><b>3D 一致性：</b>误差按 token 的世界坐标投影，只累积“看得见该 token”的视图，避免遮挡误传导。</div>
+
+        <div class="arrow">▼</div>
+
+        <div class="node stg"><div class="t">④ 世界空间 token 点云<span class="tag">PTv3 序列化</span></div>
+          <div class="s">token 点云 = <code>{xyz 网格坐标, token 特征, 误差嵌入}</code>；以 Stage1 高斯包围盒切成 <code>grid_resolution=384</code> 网格，按 <code>z / z-trans / hilbert / hilbert-trans</code> 顺序序列化。</div></div>
+        <div class="desc"><b>Point Transformer V3：</b>用序列化点云 + 网格，比原始点云注意力省算力、可扩展到整场景 token 云。</div>
+
+        <div class="arrow">▼</div>
+
+        <div class="node stg"><div class="t">⑤ PTv3 残差块 + 零初始化 head<span class="tag">xCPE→窗口attn→FFN</span></div>
+          <div class="s">fuse(token, err) 后过 <code>depth: 4</code> 个块（<code>xCPE → SerializedAttention(窗口) → FFN</code>，pre-norm），最后 <code>head</code>（权重置零）预测 token 残差 → <code>token += residual</code>。块间用不同序列化顺序。</div></div>
+        <div class="desc"><b>零初始化：</b><code>head.weight/bias</code> 初始为 0 → 第 0 步残差为 0，精确复现冻结的 Stage 1，训练从“Stage1 基线”安全起步。</div>
+
+        <div class="arrow">▼</div>
+
+        <div class="node stg"><div class="t">⑥ 复用 Stage1 头重解码 → 渲染 target<span class="tag">闭环</span></div>
+          <div class="s"><code>decode_from_tokens(points, …)</code> 用 Stage1 的高斯头把修正后的 token 重新解码成高斯 → <code>GaussianRenderer</code> 渲染目标视图；下一步再用新高斯回到 ①。</div></div>
+        <div class="desc"><b>共享解码器：</b>Stage2 不重建高斯头，只修正 token，因此与 Stage1 天然对齐、参数量小。</div>
+
+      </div>
+      <div class="loop-inner-note">↺ 循环 ①→⑥ 共 num_steps 步；每步的渲染 <code>renders[p]</code> 都纳入损失，按步数取平均。</div>
+    </div>
+
+    <div class="arrow" style="grid-column:1/-1">▼</div>
+
+    <div class="node los" style="grid-column:1/-1"><div class="t">损失回传<span class="tag">photometric + perceptual</span></div>
+      <div class="s">
+        <code>loss = MSE/L1(renders, gt) + 0.2 × VGG perceptual + lpips_weight × LPIPS</code>；
+        每步渲染都监督、对 <code>num_steps+ (e2e 时的 render0)</code> 取平均；
+        <code>grad_clip</code> 后 AdamW 更新。<code>stage2.e2e: false</code> 时只训 Stage 2（Stage 1 冻结），<code>true</code> 时连同 Stage 1 一起反传。
+      </div></div>
+    <div class="desc" style="grid-column:2"><b>可选 context 损失：</b><code>context_loss_views</code> 会在部分 context 视图上做可微渲染并一起监督，强化几何一致性。</div>
+  </div>
+
+  <div class="recipe">
+    <h2>训练配方（三阶段，对应 <code>src/configs/DL3DV/train/</code>）</h2>
+    <table>
+      <tr><th>阶段</th><th>配置文件</th><th>内容</th><th>损失 / 学习率</th></tr>
+      <tr>
+        <td>① Stage 1<br>（2Xplat 联合）</td>
+        <td><code>stage1/stage1.yaml</code><br>（跑在 2Xplat 代码库 <code>TwoExpertModel</code>）</td>
+        <td>DA3 几何骨干 + MVP 外观骨干联合训练（pose-free）。</td>
+        <td><code>L2 + 0.2×perceptual</code>；<code>trans×10 + rot×0.1 + intrinsics×0.5</code> 位姿损失；<code>lr 2e-5</code></td>
+      </tr>
+      <tr>
+        <td>①b 外观骨干预训练</td>
+        <td><code>stage1/app_backbone_pretrain.yaml</code> / <code>app_backbone_finetune.yaml</code></td>
+        <td>用 GT 位姿预训练 MVP 外观骨干（输出 <code>appearance_backbone.pt</code>）。</td>
+        <td>光度 + perceptual</td>
+      </tr>
+      <tr>
+        <td>② Stage 2<br>（冻结 Stage 1）</td>
+        <td><code>stage2/stage2.yaml</code></td>
+        <td>冻结 Stage1，只训 ErrorMapEncoder + ErrorLifter + PTv3 + 零初始化 head；<code>camera_mode: gt_pose_gt_intr</code>。</td>
+        <td><code>MSE + 0.2×perceptual</code>；<code>lr 1e-4</code>，<code>init_stage2_ckpt</code> 可热启动</td>
+      </tr>
+      <tr>
+        <td>③ 端到端微调</td>
+        <td><code>finesplat/end_to_end.yaml</code></td>
+        <td><code>stage2.e2e: true</code> 解冻 Stage1，连 DA3+MVP+Stage2 一起微调；同时监督 <code>render0</code>（Step0=Stage1 输出）。</td>
+        <td><code>MSE + 0.2×perceptual</code>；<code>lr 2e-5</code>，Stage2 可单独 <code>stage2_lr</code>，EMA 默认开启</td>
+      </tr>
+    </table>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FineSplat 发展脉络图</title>
+<style>
+  :root{
+    --bg:#f8fafc; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0;
+    --gray:#64748b; --teal:#0d9488; --green:#16a34a; --blue:#0284c7; --purple:#7c3aed; --orange:#ea580c;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Noto Sans CJK SC","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+       background:var(--bg);color:var(--ink);line-height:1.55;}
+  .wrap{max-width:1840px;margin:0 auto;padding:28px 20px 60px;}
+  h1{font-size:22px;margin:0 0 4px;}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 22px;max-width:900px;}
+
+  .mainline{display:flex;align-items:stretch;gap:0;overflow-x:auto;padding-bottom:8px;}
+  .card{flex:0 0 210px;border:1.5px solid;border-radius:14px;background:#fff;padding:12px 14px;margin:0 -1px;position:relative;}
+  .card .yr{font-size:11px;font-weight:700;letter-spacing:.5px;opacity:.75;}
+  .card .name{font-size:15px;font-weight:800;margin:2px 0 6px;}
+  .card .what{font-size:11.5px;color:#475569;margin:0;}
+  .card .give{font-size:11px;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);color:#334155;}
+  .card .give b{font-size:11px;}
+  .base .name{color:var(--gray)}.base{border-color:#cbd5e1}
+  .ff .name{color:var(--teal)}.ff{border-color:#2dd4bf}
+  .mvp .name{color:var(--green)}.mvp{border-color:#4ade80}
+  .xpl .name{color:var(--blue)}.xpl{border-color:#60a5fa}
+  .fine .name{color:var(--purple)}.fine{border-color:#a78bfa;background:#faf8ff}
+  .fine .badge{position:absolute;top:-11px;right:10px;background:var(--purple);color:#fff;font-size:10px;
+               font-weight:700;padding:2px 8px;border-radius:999px;}
+  .arrow{align-self:center;flex:0 0 30px;text-align:center;color:#94a3b8;font-size:20px;font-weight:700;}
+  .arrow .w{display:block;font-size:10px;color:#94a3b8;font-weight:400;line-height:1;margin-top:2px;}
+
+  .inject{margin-top:6px;border-top:1px solid var(--line);padding-top:6px;font-size:11px;color:#64748b;max-width:1180px;}
+  .inject .row{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0;align-items:baseline;}
+  .inject .lab{font-weight:700;min-width:52px;color:#0f172a;font-size:12px;}
+  .pill{font-size:11px;border:1px solid;border-radius:999px;padding:2px 9px;white-space:nowrap;}
+  .pill.da3{border-color:#fca5a5;background:#fef2f2;color:#991b1b}
+  .pill.ptv3{border-color:#fdba74;background:#fff7ed;color:#9a3412}
+  .pill.dpt{border-color:#a5b4fc;background:#eef2ff;color:#3730a3}
+
+  .chain{margin-top:26px;max-width:1180px;}
+  .chain h2{font-size:15px;margin:0 0 10px;}
+  .chain .steps{display:grid;grid-template-columns:1fr;gap:7px;}
+  .chain .step{border:1px solid var(--line);border-left:4px solid;border-radius:10px;background:#fff;
+               padding:9px 13px;font-size:12.5px;}
+  .chain .step b{display:block;margin-bottom:2px;font-size:13px;}
+  .chain .s3dgs{border-left-color:var(--gray)}
+  .chain .spix{border-left-color:var(--teal)}
+  .chain .smvp{border-left-color:var(--green)}
+  .chain .s2x{border-left-color:var(--blue)}
+  .chain .sfine{border-left-color:var(--purple)}
+  .chain code{background:#0f172a0a;padding:0 4px;border-radius:4px;font-size:11px;}
+  @media(max-width:900px){.card{flex-basis:180px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>FineSplat 发展脉络</h1>
+  <p class="sub">FineSplat 不是对某一篇的单点改进，而是「逐代叠加」的结果：它<strong>直接长在 2Xplat 之上</strong>（Stage 1 框架），外观骨干<strong>继承自 MVP</strong>，几何骨干借 <strong>DA3</strong>、Stage 2 修正借 <strong>PTv3</strong>；再往前是 feed-forward 3DGS 一脉（pixelSplat / MVSplat）。下列均为论文原理层面的脉络。</p>
+
+  <div class="mainline">
+    <div class="card base">
+      <div class="yr">2023</div>
+      <div class="name">3DGS</div>
+      <p class="what">Kerbl et al.<br>per-scene 优化，逐场景训练。</p>
+      <p class="give"><b>奠定原语：</b>3D 高斯 splat 表示 + SH 颜色 + 可微光栅化。</p>
+    </div>
+    <div class="arrow">→<span class="w">变前馈</span></div>
+    <div class="card ff">
+      <div class="yr">2023–24</div>
+      <div class="name">pixelSplat</div>
+      <p class="what">Charatan et al.<br>前馈式 generalized GS。</p>
+      <p class="give"><b>贡献：</b>从多视图<strong>一次前向</strong>出高斯，不做逐场景优化；epipolar transformer；<strong>像素对齐</strong>（每像素一高斯）。</p>
+    </div>
+    <div class="arrow">→<span class="w">更高效</span></div>
+    <div class="card ff">
+      <div class="yr">2024</div>
+      <div class="name">MVSplat</div>
+      <p class="what">Chen et al.<br>cost volume 深度。</p>
+      <p class="give"><b>贡献：</b>用<strong>代价体/平面扫描</strong>出几何，高效像素对齐高斯，成为前馈 GS 主流范式。</p>
+    </div>
+    <div class="arrow">→<span class="w">去深度·纯 transformer</span></div>
+    <div class="card mvp">
+      <div class="yr">CVPR 2026</div>
+      <div class="name">MVP</div>
+      <p class="what">Gynjn/MVP<br>“Look Coarser to See Broader”。</p>
+      <p class="give"><b>贡献（本工程外观骨干）：</b>多视图<strong>金字塔 Transformer</strong>，去掉 cost volume，纯注意力出像素对齐高斯；register tokens、DPT 多尺度融合。</p>
+    </div>
+    <div class="arrow">→<span class="w">解耦·pose-free</span></div>
+    <div class="card xpl">
+      <div class="yr">2025–26</div>
+      <div class="name">2Xplat</div>
+      <p class="what">HwasikJeong/2Xplat<br>“Decoupling Geometry &amp; Appearance”。</p>
+      <p class="give"><b>贡献（本工程 Stage1 框架）：</b>pose-free，解耦 <strong>DA3 几何 expert</strong>（预测相机）+ <strong>MVP 外观 expert</strong>；<code>TwoExpertModel</code>；EPA 评估时位姿对齐。</p>
+    </div>
+    <div class="arrow">→<span class="w">细·轻·迭代修正</span></div>
+    <div class="card fine">
+      <div class="badge">本工程</div>
+      <div class="yr">2026</div>
+      <div class="name">FineSplat</div>
+      <p class="what">Fine Patches · Local Groups · Detailed Splats。</p>
+      <p class="give"><b>改进：</b>4×4 细 patch（少 4× 高斯）、分组跨视图、SH1+视无关 opacity；新增 <strong>Stage 2 PTv3 误差修正</strong>；RGB-only 监督。</p>
+    </div>
+  </div>
+
+  <div class="inject">
+    <div class="row"><span class="lab">外部注入</span>
+      <span class="pill da3">DA3 · Depth Anything 3（ByteDance）→ 几何骨干：DINOv2 + 相机回归（位姿/内参）</span>
+      <span class="pill ptv3">PTv3 · Point Transformer V3（Pointcept）→ Stage 2 残差修正骨干：序列化点云注意力</span>
+      <span class="pill dpt">DPT · ViT for Dense Prediction → DPT head 多尺度 token 融合</span>
+    </div>
+  </div>
+
+  <div class="chain">
+    <h2>「以哪篇为基础、一路怎么改」——一条线讲清</h2>
+    <div class="steps">
+      <div class="step s3dgs"><b>3DGS（2023）：确定「高斯 splat + 可微渲染」这套操作原语。</b>后续所有工作都在这套表示上做文章，但它要求逐场景优化，无法泛化到新场景。</div>
+      <div class="step spix"><b>pixelSplat → MVSplat（2023–24）：把它变成 feed-forward（泛化式）。</b>约定「每个像素对应一个高斯」的像素对齐输出；MVSplat 用 cost volume 取代逐片预测，成为最高效的前馈 GS 基线。这是 FineSplat“像素/射线编码外观”的思维源头。</div>
+      <div class="step smvp"><b>MVP（CVPR 2026）：外观骨干去掉深度、靠「变粗看更广」的金字塔 Transformer。</b>它不再依赖 cost volume，直接用多尺度 token + 跨视图注意力预测高斯。<span style="color:#16a34a">FineSplat 直接复用了 MVP 的外观骨干结构与预训练权重</span>（<code>mvp_weights_path → appearance_backbone.pt</code>）。</div>
+      <div class="step s2x"><b>2Xplat：把任务解耦成「几何/外观」两个 expert，做成 pose-free。</b>DA3 预测相机、MVP 出高斯，端到端联合训练 + EPA。<span style="color:#0284c7">FineSplat 的 Stage 1 就是在 2Xplat 框架上</span>（<code>stage1.yaml</code> 直接引用 <code>TwoExpertModel</code>）。</div>
+      <div class="step sfine"><b>FineSplat（本工程）：反向「细化」+ 加一层迭代修正。</b>把 token 打细到 4×4 patch（Fine Patches）、把跨视图注意力分组（Local Groups）、精简 splat 参数（SH1 颜色 + 视无关不透明度，Detailed Splats），并在其上<strong>新增 Stage 2：渲染→误差图→抬升→PTv3 残差→重渲染</strong>，用零初始化 head 从纯 Stage1 基线安全起步，最终以更少高斯、更轻表示拿到更高渲染质量。</div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

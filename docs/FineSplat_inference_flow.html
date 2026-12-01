@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FineSplat 推理流程图</title>
+<style>
+  :root{
+    --bg:#f8fafc; --card:#ffffff; --line:#e2e8f0; --ink:#0f172a; --muted:#64748b;
+    --blue-bg:#e0f2fe; --blue-fg:#075985; --blue-bd:#38bdf8;
+    --green-bg:#dcfce7; --green-fg:#166534; --green-bd:#4ade80;
+    --orange-bg:#fff7ed; --orange-fg:#9a3412; --orange-bd:#fb923c;
+    --purple-bg:#f5f3ff; --purple-fg:#5b21b6; --purple-bd:#a78bfa;
+    --red-bg:#fef2f2; --red-fg:#991b1b; --red-bd:#f87171;
+    --gray-bg:#f1f5f9; --gray-fg:#334155; --gray-bd:#94a3b8;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Noto Sans CJK SC","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+       background:var(--bg);color:var(--ink);line-height:1.55;}
+  .wrap{max-width:1120px;margin:0 auto;padding:28px 20px 60px;}
+  h1{font-size:22px;margin:0 0 4px;}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 18px;}
+  .legend{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px;}
+  .legend span{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid;}
+  .flow{display:grid;grid-template-columns:minmax(340px,5fr) 6fr;gap:8px 26px;align-items:start;}
+  .node{border:1px solid;border-radius:12px;padding:10px 14px;background:var(--card);
+        font-size:14px;box-shadow:0 1px 2px rgba(15,23,42,.05);}
+  .node .t{font-weight:700;font-size:13.5px;margin-bottom:2px;}
+  .node .s{font-size:12px;color:#475569;}
+  .node .s code{background:#0f172a0a;padding:0 4px;border-radius:4px;font-size:11px;}
+  .geo{border-color:var(--blue-bd)} .geo .t{color:var(--blue-fg)}
+  .app{border-color:var(--green-bd)} .app .t{color:var(--green-fg)}
+  .stg{border-color:var(--orange-bd)} .stg .t{color:var(--orange-fg)}
+  .ren{border-color:var(--purple-bd)} .ren .t{color:var(--purple-fg)}
+  .los{border-color:var(--red-bd)} .los .t{color:var(--red-fg)}
+  .dat{border-color:var(--gray-bd)} .dat .t{color:var(--gray-fg)}
+  .tag{font-size:10.5px;font-weight:700;color:#fff;border-radius:5px;padding:1px 6px;margin-left:6px;vertical-align:1px;}
+  .geo .tag{background:var(--blue-fg)} .app .tag{background:var(--green-fg)}
+  .stg .tag{background:var(--orange-fg)} .ren .tag{background:var(--purple-fg)}
+  .los .tag{background:var(--red-fg)} .dat .tag{background:var(--gray-fg)}
+  .desc{align-self:center;font-size:12.5px;color:#334155;background:#eef2f7;border-radius:10px;
+         padding:9px 13px;border-left:3px solid #cbd5e1;}
+  .desc b{color:var(--ink)}
+  .arrow{grid-column:1;text-align:center;color:#94a3b8;font-size:15px;line-height:1;margin:2px 0;}
+  .arrow .lab{display:block;font-size:11px;color:#94a3b8;margin-top:1px;}
+  .branch{grid-column:1/-1;border:1px solid var(--line);border-radius:12px;background:#fbfdff;
+          padding:12px 14px;margin:2px 0;}
+  .branch>.cap{font-weight:700;font-size:12.5px;color:#334155;margin-bottom:8px;}
+  .branch .opt{display:flex;flex-wrap:wrap;gap:8px;}
+  .branch .opt span{font-size:11.5px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:3px 8px;color:#475569;}
+  .branch .opt span code{background:#0f172a0a;padding:0 4px;border-radius:4px;}
+  .out{margin-top:4px;grid-column:1/-1;border:1px solid var(--purple-bd);border-radius:12px;
+       background:var(--purple-bg);padding:12px 14px;font-size:13px;}
+  .out .t{font-weight:700;color:var(--purple-fg);margin-bottom:4px;}
+  .out ul{margin:4px 0 0;padding-left:18px;font-size:12.5px;color:#4c1d95;}
+  .out code{background:#ffffff88;padding:0 4px;border-radius:4px;}
+  .mvp-band{grid-column:1/-1;border:2px dashed var(--green-bd);border-radius:14px;
+    background:linear-gradient(180deg,#f0fdf4,#fbfdff 70%);padding:12px 14px 14px;margin:4px 0;}
+  .mvp-band>.cap{font-weight:800;font-size:13px;color:var(--green-fg);margin:0 0 10px;line-height:1.6;}
+  .mvp-band>.cap code{background:#dcfce7;padding:0 4px;border-radius:4px;font-size:11.5px;}
+  .mvp-inner{display:grid;grid-template-columns:minmax(340px,5fr) 6fr;gap:8px 26px;align-items:start;}
+  .mvp-inner .node.app{background:#ffffff}
+  .modtag{background:#b45309!important}
+  @media(max-width:820px){.flow{grid-template-columns:1fr}.arrow{grid-column:1}.branch{grid-column:1}.mvp-inner{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>FineSplat 推理流程图</h1>
+  <p class="sub">pose-free 前馈出图：DA3 预测相机 → MVP 出高斯 → Stage 2（PTv3）迭代修正 → 渲染目标视图（可选 EPA 位姿对齐）。代码依据：<code>src/commands/inference_finesplat.py</code> + <code>FineSplat.forward</code>。</p>
+
+  <div class="legend">
+    <span style="background:var(--blue-bg);border-color:var(--blue-bd);color:var(--blue-fg)">几何骨干 · DA3</span>
+    <span style="background:var(--green-bg);border-color:var(--green-bd);color:var(--green-fg)">外观骨干 · MVP</span>
+    <span style="background:var(--orange-bg);border-color:var(--orange-bd);color:var(--orange-fg)">Stage 2 · PTv3</span>
+    <span style="background:var(--purple-bg);border-color:var(--purple-bd);color:var(--purple-fg)">渲染 / 输出</span>
+    <span style="background:var(--gray-bg);border-color:var(--gray-bd);color:var(--gray-fg)">数据</span>
+  </div>
+
+  <div class="flow">
+
+    <div class="node dat"><div class="t">输入视图<span class="tag">输入</span></div>
+      <div class="s"><code>input_data</code>：context 图 <code>N</code> 帧（<code>num_input_frames</code>）+ 可选的 target 图（pose-free 评估时用于相机预测与 EPA 对齐）。</div></div>
+    <div class="desc"><b>推理 batch=1：</b><code>inference.batch_size_per_gpu == 1</code>，逐场景流式推理（<code>InferenceDataset</code>）。</div>
+
+    <div class="arrow">▼<span class="lab">相机预测（camera_mode 分支）</span></div>
+
+    <div class="branch">
+      <div class="cap"><code>GeometryBackbone.predict_cameras</code> —— <code>camera_mode</code> 决定用哪套相机：</div>
+      <div class="opt">
+        <span><code>gt_pose_gt_intr</code>：完全有姿态，跳过 DA3，直接用 GT（posed 评估）</span>
+        <span><code>pred_pose_gt_intr</code>：DA3 预测位姿 + GT 内参</span>
+        <span><code>pred_pose_pred_intr</code>：DA3 预测位姿 + 预测内参（默认 pose-free）</span>
+      </div>
+    </div>
+    <div class="desc"><b>相机来源：</b>默认 <code>pred_pose_pred_intr</code>，即完全无位姿的前馈推断。</div>
+
+    <div class="arrow">▼<span class="lab">pose-free 的两趟预测 + Sim(3) 对齐</span></div>
+
+    <div class="node geo"><div class="t">DA3-Giant 预测相机（context-only + context+target）<span class="tag">几何骨干</span></div>
+      <div class="s">pose-free 时：先只喂 context 图预测 context 相机，再喂 context+target 预测 target 相机，用 <code>_fit_similarity / _apply_similarity</code> 把 target 位姿对齐到 context-only 的规范系（Sim(3) 尺度/旋转/平移对齐）；随后 <code>_shared_scene_normalization</code> 尺度归一。</div></div>
+    <div class="desc"><b>两趟法：</b>消除「target 视图加入后改变 context 相机基准」的歧义，使 target 位姿落在与 context 一致的 gauge 下。</div>
+
+    <div class="mvp-band">
+      <div class="cap">MVP 外观骨干（继承自 <code>Gynjn/MVP</code>）—— ①–⑤ 结构与 MVP 一致；⑥ 高斯头为 FineSplat 改动（<code>depth+offset</code> 替代 MVP 的 <code>xyz</code>）</div>
+      <div class="mvp-inner">
+    <div class="arrow">▼<span class="lab">射线图构建（外观骨干输入）</span></div>
+
+    <div class="node app"><div class="t">① Plücker 射线图构建<span class="tag">外观骨干</span></div>
+      <div class="s"><code>_build_raymap_input</code>：用预测相机算 <code>compute_plucmap</code> 得 <code>ray_o / ray_d</code>，拼上 <code>o_cross_d = ray_o × ray_d</code> 与归一化图 <code>image·2−1</code>，得到 12 通道 <code>[ray_o, ray_d, o_cross_d, image]</code>（<code>in_channels:12</code>）；同时算 <code>Ks</code> 与 <code>i_w2c</code> 供跨视图注意力的 PRoPE 使用。</div></div>
+    <div class="desc"><b>把相机几何注入外观网络：</b>射线图本身就是位姿/内参的空间编码，成为跨视图注意力的坐标线索。</div>
+
+    <div class="arrow">▼<span class="lab">Stage1 · 逐视图 patch 编码（H/4）</span></div>
+
+    <div class="node app"><div class="t">② Stage1 · patch 编码 + 逐视图自注意力<span class="tag">外观骨干</span></div>
+      <div class="s"><code>_stage1_tokenize_and_encode</code>：<code>image_tokenizer</code>（Rearrange 4×4 patch → Linear(12·16→256) → LayerNorm）出 <code>dim1=256</code> 的 patch token；每视图前置 4 个 <code>register_token</code>；<code>stage1_nlayer=2</code> 层 <code>TransformerBlock</code> 逐视图标准自注意力（<code>stage=1</code>，SDPA）。</div></div>
+    <div class="desc"><b>分辨率 H/4、W/4：</b>register token 经 <code>resize_block1</code> 升到 <code>dim2=512</code>；patch token 输出为 <code>s1_patch_tokens</code>。</div>
+
+    <div class="arrow">▼<span class="lab">Stage2 · 分组跨视图注意力（H/8）</span></div>
+
+    <div class="node app"><div class="t">③ Stage2 · 分组跨视图注意力 + 下采样<span class="tag">外观骨干</span></div>
+      <div class="s"><code>merge_block1</code>（grouped conv 2×2 stride2）把 patch token 下采样到 H/8；<code>group_size=2</code> 组内做跨视图注意力（<code>PropeDotProductAttention</code>，PRoPE 以 <code>w2c+Ks</code> 作相机相对位置编码）；<code>stage2_nlayer=4</code> 层，偶数层跨视图 / 奇数层视图内交替。</div></div>
+    <div class="desc"><b>分辨率 H/8、dim2=512：</b>输出 <code>s2_patch_tokens</code>。相机以相对位置编码参与注意力。</div>
+
+    <div class="arrow">▼<span class="lab">Stage3 · 全局跨视图注意力（H/16）</span></div>
+
+    <div class="node app"><div class="t">④ Stage3 · 全局跨视图注意力 + 下采样<span class="tag">外观骨干</span></div>
+      <div class="s"><code>merge_block2</code> 再下采样到 H/16；所有输入视图间做全局跨视图注意力（<code>stage3_nlayer=8</code>）；输出 <code>s3_patch_tokens</code>。</div></div>
+    <div class="desc"><b>分辨率 H/16、dim3=1024：</b>三尺度 token 齐备（Stage1@H/4、Stage2@H/8、Stage3@H/16）。</div>
+
+    <div class="arrow">▼<span class="lab">DPT 头多尺度融合</span></div>
+
+    <div class="node app"><div class="t">⑤ DPT 头融合三级 token<span class="tag">外观骨干</span></div>
+      <div class="s"><code>fuse_tokens</code> → <code>DPTHead([s1,s2,s3], [h,w], patch_size)</code>：三级 token 各自 LayerNorm → reshape 成空间图 → 注入 UV sin-cos 位置嵌入 → <code>scratch.refinenet</code> 从粗(H/16)到细(H/4)融合 → 输出 <code>dim3=1024</code> 的每 patch token。</div></div>
+    <div class="desc"><b>回到最细分辨率 H/4：</b>每 patch 一个 token，进入高斯解码。</div>
+
+    <div class="arrow">▼<span class="lab">高斯解码 → GaussianField</span></div>
+
+    <div class="node app"><div class="t">⑥ 高斯解码（depth + offset 布局）<span class="tag">外观骨干</span><span class="tag modtag">FineSplat 改</span></div>
+      <div class="s"><code>gaussian_decoder</code>（LN + Linear）输出每 patch <code>gaussians_per_patch=4 × [depth1 | offset_xy2 | SH颜色12 | scale3 | rotation4 | opacity1]</code>；<code>raw_from_tokens</code> 展开成 2×2 子格；<code>gaussians_from_raw</code> 施加激活：<code>dist=sigmoid·max_dist(500)</code>、<code>offset=tanh·0.5·stride</code> 亚像素偏移、<code>scale=clamp(scale+scale_bias, max)</code>、<code>opacity+=opacity_bias(4.0)</code>；<code>_compute_offset_rays</code> 射线过子格中心 + 偏移。</div></div>
+    <div class="desc"><b>MVP → FineSplat 的改动点：</b>MVP 此处是 <code>xyz</code> 3 向量、1 高斯/像素、无 offset；FineSplat 换成 <code>depth+image_offset</code> 的 2×2 子格（<code>gaussians_per_patch=4</code>）。输出 <code>GaussianField</code> 后进入 Stage 2 或直接渲染。</div>
+      </div>
+    </div>
+
+    <div class="arrow">▼<span class="lab">Stage 2 迭代修正</span></div>
+
+    <div class="node stg"><div class="t">Stage 2 —— 误差条件修正（PTv3，num_steps 步）<span class="tag">可跳过</span></div>
+      <div class="s">渲染 context → ErrorMapEncoder → ErrorLifter → PTv3 残差 → 重解码 → 重渲染，循环 <code>num_steps</code> 次（推理同训练流程）。</div></div>
+    <div class="desc"><b>Stage1-only 对照：</b>若 <code>checkpoint.ckpt_path</code> 为空，Stage2 head 保持零初始化 → 残差恒为 0，输出等价于纯 Stage1（用于消融/基线）。</div>
+
+    <div class="arrow">▼<span class="lab">渲染目标视图（可选 EPA）</span></div>
+
+    <div class="node ren"><div class="t">渲染 target 视图<span class="tag">RGB</span></div>
+      <div class="s"><code>_render_target_views</code>：逐 target 视图无梯度渲染（SH 颜色按 view 方向求值，不透明度视无关）。若 <code>pose_optimization: true</code>，先跑 <b>EPA</b>：<code>epa_steps</code>（默认 200）步 Adam 只优化 target 位姿的四元数+平移（高斯冻结），再渲染。</div></div>
+    <div class="desc"><b>EPA（评估时位姿对齐）：</b>对预测位姿做轻量后优化，进一步提升渲染质量（源自 2Xplat）。</div>
+
+    <div class="arrow">▼</div>
+
+    <div class="out">
+      <div class="t">输出</div>
+      <ul>
+        <li>目标视图渲染图 → <code>export_results</code> 写出渲染图与指标 <b>PSNR / SSIM / LPIPS</b>（<code>compute_metrics</code>），末尾 <code>summarize_evaluation</code> 汇总。</li>
+        <li>可选 <code>save_gaussians</code>：导出 <code>point_cloud.ply</code>（高斯场）+ <code>cameras.json</code>（归一化坐标系下的相机）供后续使用。</li>
+      </ul>
+    </div>
+    <div class="desc" style="grid-column:2"><b>结果目录：</b><code>resolve_out_dir(config)</code> 决定输出路径；运行日志打印保存位置。</div>
+  </div>
+</div>
+</body>
+</html>
